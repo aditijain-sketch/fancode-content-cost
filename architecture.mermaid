@@ -1,0 +1,72 @@
+flowchart TD
+    subgraph INPUTS["DATA INPUTS"]
+        direction TB
+        P["🤝 PARTNERSHIPS\n──────────────\n• Vendor Name\n• Contract Category\n• Total Games\n• Contract Dates\n• Cost Per Game\n• Contract Currency"]
+        O["📊 OPS TEAM\n──────────────\n• Tour ID\n• Event Name\n• Matches Played\n• Event Month\n• Excel Upload"]
+        F["💰 FINANCE\n──────────────\n• SAP Export CSV/Excel\n  (Vendor, Code, Narration,\n   Amount Local + INR)\n• Monthly FX Closing Rates\n  (USD/EUR/AUD/BDT → INR)"]
+    end
+
+    subgraph MAPPING["MAPPING LAYER"]
+        CM["Contract Master\n(Vendor → Category → Events)"]
+        TM["Tour ID Mapper\n(Tour ID → Active Contract)"]
+        FX["FX Rate Master\n(Currency × Period)"]
+        FT["Free Tour Toggle\n(Mark as Free → ₹0 cost,\nexcluded from report)"]
+    end
+
+    subgraph ENGINE["PROCESSING ENGINE"]
+        AC["Accrual Calculator\n──────────────\nMatches Played × Cost Per Game\n= Monthly Actual Cost\n(Local + INR via FX Rate)"]
+        NE["Netting Engine\n──────────────\nInvoice > Provision?\n→ Wipe Provision → Move to Prepaid\nInvoice < Provision?\n→ Reduce Provision by Invoice Amount"]
+        AA["Auto-Allocator\n──────────────\nBundle Invoice → Split by\nOldest Event Month First\nwithin Contract Category"]
+    end
+
+    subgraph LEDGER["FINANCIAL LEDGER"]
+        OB["Opening Balance\n(Provision or Prepaid)"]
+        MA["(+) Monthly Actual Cost\n(Accrual)"]
+        UV["(-) Utilisation\n(SAP Invoice Draw-down)"]
+        CB["(=) Closing Balance\n(Provision or Prepaid)"]
+    end
+
+    subgraph LOCK["MONTHLY LOCK"]
+        SN["Month-End Snapshot\n(Immutable — Finance Role Only)\n• Locks all actuals for period\n• Becomes next month's Opening Balance"]
+    end
+
+    subgraph OUTPUTS["OUTPUTS & REPORTS"]
+        MS["Movement Schedule Report\n──────────────\nVendor → Event Level\nDual Currency: Local + INR\nOpening → Actual → Invoice → Closing\nExcel Export"]
+        AL["Audit Log\n──────────────\nEvery Insert / Update / Delete\nUser + Timestamp + Before/After\nTamper-proof (DB Trigger Level)"]
+        BI["BI Tracking\n──────────────\nFree Tour Volume\n(Matches tracked, ₹0 cost,\nexcluded from financial report)"]
+    end
+
+    P --> CM
+    O --> TM
+    F --> FX
+    F --> NE
+
+    CM --> AC
+    TM --> CM
+    FX --> AC
+    FT --> BI
+
+    AC --> MA
+    MA --> NE
+    NE --> AA
+    AA --> UV
+
+    OB --> LEDGER
+    MA --> LEDGER
+    UV --> LEDGER
+    CB --> LEDGER
+
+    CB --> SN
+    SN --> OB
+
+    SN --> MS
+    NE --> AL
+    AA --> AL
+    SN --> AL
+
+    style INPUTS fill:#EFF6FF,stroke:#3B82F6,color:#1E3A5F
+    style MAPPING fill:#F0FDF4,stroke:#22C55E,color:#14532D
+    style ENGINE fill:#FFF7ED,stroke:#F97316,color:#7C2D12
+    style LEDGER fill:#FAF5FF,stroke:#A855F7,color:#4A1D96
+    style LOCK fill:#FEF2F2,stroke:#EF4444,color:#7F1D1D
+    style OUTPUTS fill:#F0FDFA,stroke:#14B8A6,color:#134E4A
